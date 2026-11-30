@@ -248,7 +248,7 @@ format: |
   {{- end }}
   {{- end }}
 
-[[- with nomadVar "nomad/jobs" ]]
+[[- with nomadVar "nomad/jobs/traefik-dmz" ]]
 url: https://prom-push.lab.[[ .base_domain ]]/metrics/job/crowdsec
 [[- end ]]
 
@@ -260,7 +260,7 @@ EOH
       }
 
       volume_mount {
-        volume      = "crowdsec"
+        volume      = "traefik-crowdsec"
         destination = "/var/lib/crowdsec/data"
       }
 
@@ -270,11 +270,121 @@ EOH
       }
     }
 
-    volume "crowdsec" {
+    volume "traefik-crowdsec" {
       type            = "csi"
-      source          = "crowdsec"
+      source          = "traefik-crowdsec"
       access_mode     = "single-node-writer"
       attachment_mode = "file-system"
     }
   }
+
+  // --- TimescaleDB instance ---
+/*
+  group "timescaledb" {
+
+    network {
+      mode = "bridge"
+
+      port "envoy_metrics" { to = 9101 }
+    }
+
+    service {
+      name = "traefik-timescaledb"
+
+      port = 5432
+
+      check {
+        task     = "timescaledb"
+        type     = "script"
+        command  = "sh"
+        args     = ["-c", "pg_isready -U geouser -d geometrikks"]
+        interval = "10s"
+        timeout  = "2s"
+      }
+
+      meta {
+        envoy_metrics_port = "${NOMAD_HOST_PORT_envoy_metrics}" # make envoy metrics port available in Consul
+      }
+      connect {
+        sidecar_service {
+          proxy {
+            config {
+              envoy_prometheus_bind_addr = "0.0.0.0:9101"
+            }
+          }
+        }
+
+        sidecar_task {
+          resources {
+            cpu    = 50
+            memory = 48
+          }
+        }
+      }
+    }
+
+    task "timescaledb" {
+      driver = "docker"
+
+      shutdown_delay = "3s"   // wait 3s to allow other tasks to shut down
+
+      # backs up the Postgres database and removes all files in the backup folder which are older than 3 days.
+      action "backup-postgres" {
+        command = "/bin/sh"
+        args    = ["-c", <<EOF
+pg_dumpall -U geouser | gzip --rsyncable > /var/lib/postgresql/backup/backup.$(date +"%Y%m%d%H%M").sql.gz
+echo "cleaning up backup files older than 3 days ..."
+find /var/lib/postgresql/backup -maxdepth 1 -type f -printf '%T@ %p\n' | sort -nr | tail -n +4 | cut -d' ' -f2- | xargs -r rm --
+EOF
+        ]
+      }
+
+      config {
+        image = "timescale/timescaledb-ha:pg18"
+        force_pull = true
+        
+        args    = [
+          "-c", "timescaledb.max_background_workers=40",
+          "-c", "max_parallel_workers=8",
+          "-c", "max_worker_processes=51",
+        ]
+      }
+
+      env {
+        TZ = "Europe/Berlin"
+      }
+
+      template {
+        destination = "secrets/variables.env"
+        env         = true
+        perms       = 400
+        data        = <<EOH
+{{- with nomadVar "nomad/jobs/traefik-dmz" }}
+POSTGRES_PASSWORD    = {{- .timescaledb_pass }}
+POSTGRES_USER        = "geouser"
+POSTGRES_DB          = "geometrikks"
+{{- end }}
+EOH
+      }
+
+      volume_mount {
+        volume      = "traefik-timescaledb"
+        destination = "/home/postgres/pgdata/data"
+#        destination = "/var/lib/postgresql"
+      }
+
+      resources {
+        cpu    = 50
+        memory = 48
+      }
+    }
+
+    volume "traefik-timescaledb" {
+      type            = "csi"
+      source          = "traefik-timescaledb"
+      access_mode     = "single-node-writer"
+      attachment_mode = "file-system"
+    }
+  }
+*/
 }

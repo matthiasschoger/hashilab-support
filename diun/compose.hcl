@@ -16,7 +16,8 @@ job "diun" {
       driver = "docker"
 
       config {
-        image = "crazymax/diun:latest"
+#        image = "crazymax/diun:latest"
+        image = "crazymax/diun:4.33.1"
 
         args = ["serve", 
                 "--config", "/secrets/diun.yaml", 
@@ -31,7 +32,7 @@ job "diun" {
       }
 
       resources {
-        memory = 64
+        memory = 384
         cpu    = 100
       }
 
@@ -42,13 +43,13 @@ job "diun" {
         destination = "/secrets/diun.yaml"
         data = <<EOH
 defaults:
+#  watchMode: all
   watchRepo: false
   notifyOn:
-    - new
     - update
 
 
-#db:            # configuration via yaml does not work, using env
+# db:            # configuration via yaml does not work, using env
 #  path: "[[ env "NOMAD_ALLOC_DIR" ]]/data/diun.db"
 
 
@@ -72,9 +73,9 @@ notif:
 [[- end ]]
     templateTitle: 'Diun notification: {{ .Entry.Image }} {{ if (eq .Entry.Status "new") }}is available{{ else }}has been updated{{ end }}'
 
-  webhook:
-    endpoint: https://n8n.lab.${var.base_domain}/webhook/homelab/diun    
-    method: POST
+#  webhook:
+#    endpoint: https://n8n.lab.${var.base_domain}/webhook/homelab/diun    
+#    method: POST
 
 
 providers:

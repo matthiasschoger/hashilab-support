@@ -1,8 +1,8 @@
 
 plugin_id   = "nfs"
 type        = "csi"
-id          = "crowdsec"
-name        = "Crowdsec"
+id          = "traefik-crowdsec"
+name        = "Traefik Crowdsec"
 
 capability {
 	access_mode = "single-node-writer"
@@ -12,8 +12,8 @@ capability {
 context {
   server = "storage.home"
   share = "/volume2/homelab-dmz"
-  subDir = "crowdsec/data"
-  mountPermissions = "0"  
+  subDir = "traefik/crowdsec/data"
+#  mountPermissions = "0"  
 }
 
 mount_options {
