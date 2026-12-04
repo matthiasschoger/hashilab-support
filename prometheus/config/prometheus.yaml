@@ -60,7 +60,6 @@ scrape_configs:
     static_configs:
       - targets:
           - 'storage.home:9100'
-          - 'proxmox0.home:9100'
           - 'proxmox1.home:9100'
           - 'proxmox2.home:9100'
     relabel_configs:
@@ -72,7 +71,6 @@ scrape_configs:
   - job_name: alloy-host
     static_configs:
       - targets:
-          - 'proxmox0.home:9080'
           - 'proxmox1.home:9080'
           - 'proxmox2.home:9080'
     relabel_configs:
@@ -294,7 +292,7 @@ scrape_configs:
   - job_name: 'unifipoller'
     consul_sd_configs:
       - server: 'consul.service.consul:8500'
-        services: ['unifi-network-unpoller']
+        services: ['unifi-network-exporter']
     relabel_configs:
     - source_labels: [__address__, __meta_consul_service_metadata_metrics_port]
       regex: ([^:]+)(?::\d+)?;(\d+)

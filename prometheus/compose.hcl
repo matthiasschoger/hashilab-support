@@ -153,36 +153,6 @@ job "prometheus" {
       }
     }    
 */
-    // snmp exporter for the Synology metrics
-    task "synology-exporter" {
-      lifecycle {
-        hook = "poststart"
-        sidecar = true
-      }
-
-      driver = "docker"
-      config {
-        image = "prom/snmp-exporter:latest"
-
-        args  = [
-          "--config.file=/local/snmp-synology.yaml"
-        ]
-      }
-
-      env {
-        TZ = "Europe/Berlin"
-      }
-
-      template {
-        data        = file("config/snmp-synology.yaml")
-        destination = "local/snmp-synology.yaml"
-      }
-
-      resources {
-        cpu    = 100
-        memory = 36
-      }
-    }
 
      // fixes permission on the mounted iSCSI storage volume
     task "fix-permissions" {
@@ -209,11 +179,108 @@ job "prometheus" {
       }
     }
 
+    // snmp exporter for the Synology metrics
+    task "synology-exporter" {
+
+      driver = "docker"
+      config {
+        image = "prom/snmp-exporter:latest"
+
+        args  = [
+          "--config.file=/local/snmp-synology.yaml"
+        ]
+      }
+
+      env {
+        TZ = "Europe/Berlin"
+      }
+
+      template {
+        data        = file("config/snmp-synology.yaml")
+        destination = "local/snmp-synology.yaml"
+      }
+
+      resources {
+        cpu    = 100
+        memory = 36
+      }
+    }
+
     volume "prometheus" {
       type            = "csi"
       source          = "prometheus"
       access_mode     = "single-node-writer"
       attachment_mode = "file-system"
+    }
+  }
+
+  group "exporters" {
+
+    network {
+      mode = "bridge"
+
+      port "unpoller_metrics" { to = 9130 }
+      port "synology_metrics" { to = 9116 }
+    }
+
+    # Unpoller port to get network metrics into Prometheus
+    service {
+      name = "unifi-network-exporter"
+
+      port = 9130
+
+      meta { # make envoy metrics port available in Consul
+        metrics_port = "${NOMAD_HOST_PORT_unpoller_metrics}"
+      }
+    }
+
+    # Unifi exporter for Prometheus
+    task "unifi-exporter" {
+
+      driver = "docker"
+      config {
+        image = "ghcr.io/unpoller/unpoller:latest"
+
+        args  = [
+          "--config=/secrets/unpoller.yaml"
+        ]
+      }
+
+      env {
+        TZ = "Europe/Berlin"
+      }
+
+      template {
+        destination = "/secrets/unpoller.yaml"
+        data = <<EOH
+poller:
+  debug: false
+  quiet: true
+
+prometheus:
+  disable:       false
+  http_listen:   "0.0.0.0:9130"
+
+unifi:
+  defaults:
+    url:  "https://unifi.home"
+    verify_ssl: false
+{{- with nomadVar "nomad/jobs/prometheus" }}
+    user: {{ .unifi_user }}
+    pass: {{ .unifi_pass }}
+{{- end }}
+    sites:
+      - all
+    timeout: 60s
+    save_dpi:    true
+    save_sites:  true
+    hash_pii:    false
+EOH
+      }
+      resources {
+        cpu    = 50
+        memory = 64
+      }
     }
   }
 }
