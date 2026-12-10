@@ -25,16 +25,18 @@ entryPoints:
     address: :80
     asDefault: true 
     http:
+      aliasHeadersStrategy: reject  # see https://blog.lrvt.de/hardening-traefik-against-header-alias-spoofing/
       middlewares:
         - cloudflarewarp@file # will rewrite the ClientHost field in the access log with the real IP of the client
         - crowdsec@file       # crowdsec bouncer
         - secureHeaders@file  # security headers, including CSP
-      aliasHeadersStrategy: reject  # see https://blog.lrvt.de/hardening-traefik-against-header-alias-spoofing/
     forwardedHeaders:
       trustedIPs:
         - 127.0.0.1/32 # localhost because of Consul Connect SDN
   traefik:
     address: :1080
+    http:
+      aliasHeadersStrategy: delete
 
 tls:
   certificates:
