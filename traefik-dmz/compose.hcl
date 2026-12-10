@@ -168,7 +168,7 @@ EOH
       env {
         TZ = "Europe/Berlin"
 
-        COLLECTIONS = "crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/base-http-scenarios crowdsecurity/appsec-generic-rules crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-crs"
+        COLLECTIONS = "gauth-fr/immich MariuszKociubinski/bitwarden crowdsecurity/nginx crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/base-http-scenarios crowdsecurity/appsec-generic-rules crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-crs"
         CROWDSEC_BYPASS_DB_VOLUME_CHECK = true
       }
 
